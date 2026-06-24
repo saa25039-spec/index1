@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ラッキースロット</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #0f172a;
+            background-image: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            overscroll-behavior-y: none;
+        }
+        .font-digital {
+            font-family: 'VT323', monospace;
+        }
+        .machine-body {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 
+                        0 0 30px rgba(234, 179, 8, 0.15),
+                        inset 0 1px 1px rgba(255, 255, 255, 0.2);
+        }
+        .reel-window {
+            box-shadow: inset 8px 0 15px rgba(0, 0, 0, 0.5),
+                        inset -4px 0 10px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(90deg, #e2e8f0 0%, #ffffff 20%, #ffffff 80%, #cbd5e1 100%);
+        }
+        .spin-blur {
+            filter: blur(3px);
+            transform: scaleX(1.3);
+            opacity: 0.8;
+            transition: all 0.05s linear;
+        }
+        .reel-symbol {
+            transition: transform 0.1s ease;
+        }
+        .win-pulse {
+            animation: winPulse 0.5s ease-in-out infinite alternate;
+        }
+        @keyframes winPulse {
+            from { transform: scale(1); filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.5)); }
+            to { transform: scale(1.15); filter: drop-shadow(0 0 15px rgba(250, 204, 21, 1)); }
+        }
+        /* スピンボタンの立体感 */
+        .btn-spin {
+            box-shadow: 0 6px 0 #991b1b, 0 10px 10px rgba(0,0,0,0.5);
+            transition: all 0.1s ease;
+        }
+        .btn-spin:active:not(:disabled) {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #991b1b, 0 4px 4px rgba(0,0,0,0.5);
+        }
+        .btn-spin:disabled {
+            box-shadow: 0 4px 0 #7f1d1d;
+            transform: translateY(2px);
+        }
+        /* ジャックポット特別演出用 */
+        @keyframes rainbowFlash {
+            0% { filter: hue-rotate(0deg) brightness(1); }
+            50% { filter: hue-rotate(180deg) brightness(1.5); }
+            100% { filter: hue-rotate(360deg) brightness(1); }
+        }
+        .jackpot-effect {
+            animation: rainbowFlash 0.5s infinite linear;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(-10vh) rotate(720deg) scale(1.5); opacity: 0; }
+        }
+        .confetti {
+            position: fixed;
+            width: 15px;
+            height: 15px;
+            z-index: 50;
+            pointer-events: none;
+            animation: floatUp 2.5s ease-out forwards;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        /* ゾーン中の虹色発光エフェクト */
+        @keyframes zoneGlow {
+            0% { box-shadow: 0 0 30px #ff0000, inset 0 0 20px #ff0000; border-color: #ff0000; }
+            16% { box-shadow: 0 0 30px #ffff00, inset 0 0 20px #ffff00; border-color: #ffff00; }
+            33% { box-shadow: 0 0 30px #00ff00, inset 0 0 20px #00ff00; border-color: #00ff00; }
+            50% { box-shadow: 0 0 30px #00ffff, inset 0 0 20px #00ffff; border-color: #00ffff; }
+            66% { box-shadow: 0 0 30px #0000ff, inset 0 0 20px #0000ff; border-color: #0000ff; }
+            83% { box-shadow: 0 0 30px #ff00ff, inset 0 0 20px #ff00ff; border-color: #ff00ff; }
+            100% { box-shadow: 0 0 30px #ff0000, inset 0 0 20px #ff0000; border-color: #ff0000; }
+        }
+        .zone-active {
+            animation: zoneGlow 1.5s infinite linear !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center text-white p-4 gap-4 relative">
+
+    <!-- BGMとAUTOトグルボタン -->
+    <div class="absolute top-4 right-4 md:top-8 md:right-8 flex flex-col gap-2 z-50">
+        <button id="btnBgm" class="bg-gray-600 hover:bg-gray-500 text-white text-xs md:text-sm font-bold py-2 px-4 rounded-full border border-gray-400 shadow-lg transition-colors w-full text-center">
+            🎵 BGM: OFF
+        </button>
+        <button id="btnAuto" class="bg-gray-600 hover:bg-gray-500 text-white text-xs md:text-sm font-bold py-2 px-4 rounded-full border border-gray-400 shadow-lg transition-colors w-full text-center">
+            🤖 AUTO: OFF (M)
+        </button>
+    </div>
+
+    <!-- メインのスロットエリア -->
+    <div class="flex flex-col items-center w-full max-w-md">
+        <!-- タイトル -->
+        <div class="mb-6 text-center">
+            <h1 class="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-300 to-yellow-600 drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] tracking-widest">
+                LUCKY SLOTS
+            </h1>
+        </div>
+
+        <!-- メッセージエリア -->
+        <div class="w-full max-w-md h-12 mb-4 flex items-center justify-center bg-gray-900 rounded-lg border-2 border-gray-700 shadow-inner">
+            <p id="messageArea" class="text-xl md:text-2xl font-bold text-yellow-400">ベットしてスピン！</p>
+        </div>
+
+        <!-- スロットマシン本体 -->
+        <div class="machine-body bg-gradient-to-b from-gray-700 via-gray-800 to-gray-900 p-6 md:p-8 rounded-3xl border-4 border-yellow-600 w-full relative">
+            
+            <!-- リールエリア -->
+            <div class="flex flex-col items-center mb-8 bg-gray-900 p-4 rounded-xl border border-gray-950 shadow-inner">
+                <div class="flex justify-center gap-2 md:gap-4 mb-4">
+                    <!-- リール1 -->
+                    <div class="reel-window w-20 h-28 md:w-24 md:h-32 rounded-lg flex items-center justify-center overflow-hidden border-x-4 border-gray-400 relative">
+                        <div class="absolute w-[2px] h-full bg-red-500/30 left-1/2 -translate-x-1/2 z-10"></div>
+                        <span id="reel0" class="reel-symbol text-6xl md:text-7xl select-none text-gray-800 drop-shadow-md">🍒</span>
+                    </div>
+                    <!-- リール2 -->
+                    <div class="reel-window w-20 h-28 md:w-24 md:h-32 rounded-lg flex items-center justify-center overflow-hidden border-x-4 border-gray-400 relative">
+                        <div class="absolute w-[2px] h-full bg-red-500/30 left-1/2 -translate-x-1/2 z-10"></div>
+                        <span id="reel1" class="reel-symbol text-6xl md:text-7xl select-none text-gray-800 drop-shadow-md">🍒</span>
+                    </div>
+                    <!-- リール3 -->
+                    <div class="reel-window w-20 h-28 md:w-24 md:h-32 rounded-lg flex items-center justify-center overflow-hidden border-x-4 border-gray-400 relative">
+                        <div class="absolute w-[2px] h-full bg-red-500/30 left-1/2 -translate-x-1/2 z-10"></div>
+                        <span id="reel2" class="reel-symbol text-6xl md:text-7xl select-none text-gray-800 drop-shadow-md">🍒</span>
+                    </div>
+                </div>
+                
+                <!-- ストップボタン -->
+                <div class="flex justify-center gap-2 md:gap-4 w-full">
+                    <button id="btnStop0" class="w-20 md:w-24 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded shadow-md border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed transition-all text-sm md:text-base">STOP (C)</button>
+                    <button id="btnStop1" class="w-20 md:w-24 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded shadow-md border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed transition-all text-sm md:text-base">STOP (V)</button>
+                    <button id="btnStop2" class="w-20 md:w-24 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded shadow-md border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 disabled:opacity-30 disabled:cursor-not-allowed transition-all text-sm md:text-base">STOP (B)</button>
+                </div>
+            </div>
+
+            <!-- コントロールパネル -->
+            <div class="flex justify-between items-stretch gap-4 mb-6">
+                
+                <!-- クレジット表示 -->
+                <div class="flex-1 bg-gray-900 rounded-xl border-2 border-gray-700 p-3 flex flex-col justify-center items-center shadow-inner relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1/2 bg-white/5 rounded-t-xl"></div>
+                    <span class="text-[10px] md:text-xs text-gray-400 uppercase tracking-widest font-bold mb-1 z-10">CREDITS</span>
+                    <span id="creditsDisplay" class="font-digital text-3xl md:text-4xl text-green-400 drop-shadow-[0_0_8px_rgba(74,222,128,0.5)] z-10">100000</span>
+                </div>
+
+                <!-- ベット操作 -->
+                <div class="flex-1 bg-gray-900 rounded-xl border-2 border-gray-700 p-3 flex flex-col justify-center items-center shadow-inner relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1/2 bg-white/5 rounded-t-xl"></div>
+                    <span class="text-[10px] md:text-xs text-gray-400 uppercase tracking-widest font-bold mb-1 z-10">BET</span>
+                    <div class="flex items-center gap-1 md:gap-2 z-10">
+                        <button id="btnBetDown" class="w-8 h-8 shrink-0 rounded-full bg-gradient-to-b from-gray-600 to-gray-800 border border-gray-500 flex items-center justify-center active:scale-95 text-lg font-bold shadow hover:from-gray-500">-</button>
+                        <span id="betDisplay" class="font-digital text-lg md:text-2xl text-yellow-400 min-w-[4rem] px-1 text-center drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">1000</span>
+                        <button id="btnBetUp" class="w-8 h-8 shrink-0 rounded-full bg-gradient-to-b from-gray-600 to-gray-800 border border-gray-500 flex items-center justify-center active:scale-95 text-lg font-bold shadow hover:from-gray-500">+</button>
+                    </div>
+                    <button id="btnMaxBet" class="mt-2 text-[10px] bg-red-600 hover:bg-red-500 text-white font-bold py-1 px-3 rounded-full shadow border border-red-800 active:translate-y-px z-10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">MAX (N)</button>
+                </div>
+            </div>
+
+            <!-- スピンボタン -->
+            <button id="btnSpin" class="btn-spin w-full py-4 md:py-5 bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 text-white font-black text-3xl md:text-4xl rounded-2xl uppercase tracking-widest disabled:opacity-60 disabled:cursor-not-allowed border-t border-red-300">
+                SPIN
+            </button>
+        </div>
+    </div>
+
+    <!-- 配当表（横に並べる） -->
+    <div class="w-full max-w-3xl bg-gray-800/80 p-3 rounded-xl border border-gray-700 text-xs shadow-lg">
+        <h3 class="text-center text-gray-400 font-bold mb-2 text-[10px] tracking-widest border-b border-gray-700 pb-1">PAYTABLE</h3>
+        <div class="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <div class="flex items-center gap-2"><span class="tracking-widest">7️⃣7️⃣7️⃣</span> <span class="text-yellow-400 font-digital text-sm">x10,000,000</span></div>
+            <div class="flex items-center gap-2"><span class="tracking-widest">💎💎💎</span> <span class="text-yellow-400 font-digital text-sm">x3</span></div>
+            <div class="flex items-center gap-2"><span class="tracking-widest">🍋🍋🍋</span> <span class="text-yellow-400 font-digital text-sm">x2</span></div>
+            <div class="flex items-center gap-2"><span class="tracking-widest">🍉🍉🍉</span> <span class="text-yellow-400 font-digital text-sm">x1.5</span></div>
+            <div class="flex items-center gap-2"><span class="tracking-widest">🍇🍇🍇</span> <span class="text-yellow-400 font-digital text-sm">x1.4</span></div>
+            <div class="flex items-center gap-2"><span class="tracking-widest">🍒🍒🍒</span> <span class="text-yellow-400 font-digital text-sm">x1.3</span></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 設定とデータ ---
+        const symbols = ['🍒', '🍋', '🍇', '🍉', '🔔', '💎', '7️⃣'];
+        
+        // 確率と倍率のテーブル (当たり確率の合計をぴったり 0.5 に設定し、残り50%をハズレにする)
+        const payTableData = [
+            { symbol: '7️⃣', prob: 0.001, multi: 10000000 }, // 0.1%
+            { symbol: '💎', prob: 0.02, multi: 3 },         // 2.0%
+            { symbol: '🍋', prob: 0.05, multi: 2 },         // 5.0%
+            { symbol: '🍉', prob: 0.10, multi: 1.5 },       // 10.0%
+            { symbol: '🍇', prob: 0.15, multi: 1.4 },       // 15.0%
+            { symbol: '🍒', prob: 0.179, multi: 1.3 }       // 17.9%
+        ];
+
+        // 倍率を辞書化
+        const multipliers = {};
+        payTableData.forEach(item => {
+            multipliers[item.symbol] = item.multi;
+        });
+
+        // --- サウンド管理 (Web Audio API) ---
+        let audioCtx = null;
+        let spinSoundInterval = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type, duration, vol=0.1) {
+            initAudio();
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            // 音量をセットし、指定時間に向けて直線的に0へ減衰させる（安定・安全な処理）
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // スピン開始音（ギュイーンと上がる音）
+        function playSpinStartSound() {
+            initAudio();
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function playStopSound() {
+            playTone(800, 'sine', 0.1, 0.2);
+        }
+
+        // アルペジオ（和音の分散和音）を鳴らすユーティリティ
+        function playArpeggio(notes, type, durationPerNote, vol) {
+            notes.forEach((freq, i) => {
+                setTimeout(() => playTone(freq, type, durationPerNote, vol), i * 120);
+            });
+        }
+
+        // 役ごとの当たり音
+        function playWinSoundForSymbol(symbol) {
+            if (symbol === '7️⃣') {
+                const notes = [523, 659, 783, 1046, 783, 1046, 1567]; // ジャックポット
+                notes.forEach((freq, i) => {
+                    setTimeout(() => playTone(freq, 'square', 0.15, 0.2), i * 150);
+                });
+            } else if (symbol === '💎') {
+                playArpeggio([523, 659, 783, 1046, 1318], 'square', 0.15, 0.15); // C E G C E
+            } else if (symbol === '🍋') {
+                playArpeggio([440, 554, 659, 880], 'sine', 0.15, 0.15); // A C# E A
+            } else if (symbol === '🍉') {
+                playArpeggio([392, 494, 587, 784], 'triangle', 0.15, 0.15); // G B D G
+            } else if (symbol === '🍇') {
+                playArpeggio([349, 440, 523], 'triangle', 0.15, 0.15); // F A C
+            } else if (symbol === '🍒') {
+                playArpeggio([330, 392, 494], 'sine', 0.15, 0.15); // E G B
+            }
+        }
+
+        // 回転中の音（カタカタ音）
+        function startSpinSound() {
+            initAudio();
+            if(spinSoundInterval) return;
+            spinSoundInterval = setInterval(() => {
+                playTone(150, 'square', 0.02, 0.02);
+            }, 80);
+        }
+
+        function stopSpinSound() {
+            if(spinSoundInterval) {
+                clearInterval(spinSoundInterval);
+                spinSoundInterval = null;
+            }
+        }
+
+        // チート発動音
+        function playCheatSound() {
+            initAudio();
+            playTone(1000, 'sine', 0.1, 0.1);
+            setTimeout(() => playTone(1500, 'sine', 0.1, 0.1), 100);
+        }
+
+
+        // --- BGM管理 ---
+        let bgmInterval = null;
+        let bgmStep = 0;
+        let isBgmPlaying = false;
+
+        function toggleBGM() {
+            initAudio();
+            if (isBgmPlaying) {
+                clearInterval(bgmInterval);
+                isBgmPlaying = false;
+                btnBgm.textContent = '🎵 BGM: OFF';
+                btnBgm.classList.replace('bg-green-600', 'bg-gray-600');
+            } else {
+                isBgmPlaying = true;
+                btnBgm.textContent = '🎵 BGM: ON';
+                btnBgm.classList.replace('bg-gray-600', 'bg-green-600');
+                
+                // ジャズ風のウォーキングベースライン (1オクターブ上げてスマホやノートPCでも聞こえやすく)
+                const bassLine = [261.63, 311.13, 349.23, 369.99, 392.00, 349.23, 311.13, 261.63];
+
+                bgmInterval = setInterval(() => {
+                    if(!audioCtx) return;
+                    
+                    // ベース音 (矩形波(square)にすることで倍音が増え、よりはっきり聞こえます)
+                    const freq = bassLine[bgmStep % bassLine.length];
+                    playTone(freq, 'square', 0.3, 0.1); 
+                    
+                    // ハイハット風のリズム
+                    if (bgmStep % 2 === 1) {
+                        playTone(4000, 'square', 0.05, 0.02);
+                    }
+                    // スイング感のためのゴーストノート
+                    if (bgmStep % 4 === 2) {
+                        setTimeout(() => playTone(4000, 'square', 0.03, 0.01), 180);
+                    }
+                    bgmStep++;
+                }, 350); // テンポ設定
+            }
+        }
+
+        // --- 状態管理 ---
+        let credits = 100000; // 初期クレジット
+        let bet = 1000;       // 初期ベット額（最小ベット額）
+        let isSpinning = false;
+        let isGameOver = false; // ゲームオーバー状態
+        let reelSpinning = [false, false, false];
+        let preDeterminedResults = [];
+        let intervals = [];
+        let isJackpot = false;
+        let inZone = false; // ゾーン状態フラグ
+        
+        // オートモード用
+        let isAutoMode = false;
+        let autoSpinTimer = null;
+        let autoStopTimers = [];
+
+        // チート用変数
+        let cheatInput = '';
+        let isCheatActive = false;
+        let prevBet = 1000;
+        let prevCredits = 100000;
+
+
+        // --- DOM要素の取得 ---
+        const elCredits = document.getElementById('creditsDisplay');
+        const elBet = document.getElementById('betDisplay');
+        const elMessage = document.getElementById('messageArea');
+        const btnSpin = document.getElementById('btnSpin');
+        const btnBgm = document.getElementById('btnBgm');
+        const btnAuto = document.getElementById('btnAuto');
+        const btnBetUp = document.getElementById('btnBetUp');
+        const btnBetDown = document.getElementById('btnBetDown');
+        const btnMaxBet = document.getElementById('btnMaxBet');
+        const btnStops = [
+            document.getElementById('btnStop0'),
+            document.getElementById('btnStop1'),
+            document.getElementById('btnStop2')
+        ];
+        const reels = [
+            document.getElementById('reel0'),
+            document.getElementById('reel1'),
+            document.getElementById('reel2')
+        ];
+
+        // --- 初期化 ---
+        function init() {
+            updateDisplay();
+            // 初期リールランダム配置
+            reels.forEach(reel => {
+                reel.textContent = getRandomSymbol();
+            });
+        }
+
+        // --- ユーティリティ ---
+        function formatNumber(value) {
+            if (value === Infinity) return '∞';
+            if (isNaN(value)) return '0';
+            if (value >= 1e12) {
+                return (value / 1e12).toFixed(2).replace(/\.?0+$/, '') + 'T'; // 1兆（Trillion）
+            }
+            if (value >= 1e9) {
+                return (value / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B'; // 10億（Billion）
+            }
+            if (value >= 1e6) {
+                return (value / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M'; // 100万（Million）
+            }
+            if (value >= 1e3) {
+                return (value / 1e3).toFixed(2).replace(/\.?0+$/, '') + 'K'; // 1千（Kilo）
+            }
+            return value.toLocaleString();
+        }
+
+        function getRandomSymbol() {
+            return symbols[Math.floor(Math.random() * symbols.length)];
+        }
+
+        function toggleAutoMode() {
+            isAutoMode = !isAutoMode;
+            if (isAutoMode) {
+                btnAuto.textContent = '🤖 AUTO: ON (M)';
+                btnAuto.classList.replace('bg-gray-600', 'bg-blue-600');
+                btnAuto.classList.replace('hover:bg-gray-500', 'hover:bg-blue-500');
+                // スピン中でなく、クレジットがあり、ゲームオーバーでなければ即開始
+                if (!isSpinning && credits >= bet && !isGameOver) {
+                    spin();
+                }
+            } else {
+                btnAuto.textContent = '🤖 AUTO: OFF (M)';
+                btnAuto.classList.replace('bg-blue-600', 'bg-gray-600');
+                btnAuto.classList.replace('hover:bg-blue-500', 'hover:bg-gray-500');
+                clearAutoTimers();
+            }
+        }
+
+        function clearAutoTimers() {
+            if (autoSpinTimer) clearTimeout(autoSpinTimer);
+            autoStopTimers.forEach(timer => clearTimeout(timer));
+            autoStopTimers = [];
+        }
+
+        function updateDisplay() {
+            // 無限大および単位の表示対応
+            elCredits.textContent = formatNumber(credits);
+            elBet.textContent = formatNumber(bet);
+            
+            // スピン可能かどうかの判定
+            if (isSpinning || isGameOver) {
+                btnBetUp.disabled = true;
+                btnBetDown.disabled = true;
+                btnMaxBet.disabled = true;
+                if (!isGameOver) btnSpin.disabled = true;
+            } else {
+                btnSpin.disabled = credits < bet;
+                btnBetUp.disabled = bet >= credits; // 上限を所持金までに変更
+                btnBetDown.disabled = bet <= 1000; // 最小ベット1000
+                btnMaxBet.disabled = bet >= credits || credits === 0;
+            }
+
+            // ストップボタンの判定
+            btnStops.forEach((btn, index) => {
+                btn.disabled = !reelSpinning[index];
+            });
+        }
+
+        // --- イベントリスナー ---
+        btnBetUp.addEventListener('click', () => {
+            if (!isSpinning && bet < credits) {
+                if (bet + 1000 <= credits) {
+                    bet += 1000;
+                } else {
+                    bet = credits; // 端数がある場合はぴったり所持金に合わせる
+                }
+                updateDisplay();
+            }
+        });
+
+        btnBetDown.addEventListener('click', () => {
+            if (!isSpinning && bet > 1000) {
+                if (bet % 1000 !== 0) {
+                    bet = Math.floor(bet / 1000) * 1000; // 端数がある場合は1000単位に戻す
+                    if (bet < 1000) bet = 1000;
+                } else {
+                    bet -= 1000;
+                }
+                updateDisplay();
+            }
+        });
+
+        btnMaxBet.addEventListener('click', () => {
+            setMaxBet();
+            btnMaxBet.blur();
+        });
+
+        function setMaxBet() {
+            if (!isSpinning && credits > 0 && !isGameOver) {
+                if (credits === Infinity) {
+                    bet = 9999999999999; // 無限大チートの時は便宜上10兆をMAXとする
+                } else {
+                    bet = credits;
+                }
+                updateDisplay();
+            }
+        }
+
+        btnSpin.addEventListener('click', spin);
+
+        btnBgm.addEventListener('click', () => {
+            toggleBGM();
+            btnBgm.blur();
+        });
+
+        btnAuto.addEventListener('click', () => {
+            toggleAutoMode();
+            btnAuto.blur();
+        });
+
+        // 各ストップボタンのイベントリスナー
+        btnStops.forEach((btn, index) => {
+            btn.addEventListener('click', () => stopReel(index));
+        });
+
+        // ボタンにフォーカスが残ることでスペースキー押下時に意図しない動作が発生するのを防ぐ
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('focus', (e) => e.target.blur());
+            btn.addEventListener('click', (e) => e.target.blur());
+        });
+
+        // スペースキー・文字キーでの操作
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault(); // スペースキーによる画面スクロールを強制的に防止
+                // ゲームオーバー時もスペースキーでリトライ可能に
+                if (!isSpinning && (credits >= bet || isGameOver)) {
+                    spin();
+                }
+            }
+            
+            if (isSpinning) {
+                const key = e.key.toLowerCase();
+                // C, V, Bキーでそれぞれのリールを停止
+                if (key === 'c' && !btnStops[0].disabled) {
+                    btnStops[0].click();
+                } else if (key === 'v' && !btnStops[1].disabled) {
+                    btnStops[1].click();
+                } else if (key === 'b' && !btnStops[2].disabled) {
+                    btnStops[2].click();
+                }
+            }
+
+            // Mキーでオートモード切替
+            const key = e.key.toLowerCase();
+            if (key === 'm') {
+                toggleAutoMode();
+            }
+
+            // NキーでMAX BET
+            if (key === 'n') {
+                setMaxBet();
+            }
+
+            // チートコードの判定処理
+            if (/[0-9]/.test(e.key)) {
+                cheatInput += e.key;
+                if (cheatInput.length > 6) {
+                    cheatInput = cheatInput.slice(-6);
+                }
+                
+                if (cheatInput.endsWith('114514')) {
+                    // 次のスピンで777確定 (ON/OFF切り替え)
+                    isCheatActive = !isCheatActive;
+                    cheatInput = ''; 
+                    playCheatSound();
+                } else if (cheatInput.endsWith('1919')) {
+                    // ベット額を約10兆にする / 元に戻す
+                    if (bet === 9999999999999) {
+                        bet = prevBet; // 元のベット額に戻す
+                    } else {
+                        prevBet = bet; // 今のベット額を記憶して10兆にする
+                        bet = 9999999999999;
+                    }
+                    cheatInput = '';
+                    updateDisplay();
+                    playCheatSound();
+                } else if (cheatInput.endsWith('810')) {
+                    // クレジットを無限にする / 元に戻す
+                    if (credits === Infinity) {
+                        credits = prevCredits; // 元のクレジットに戻す
+                    } else {
+                        prevCredits = credits; // 今のクレジットを記憶して無限にする
+                        credits = Infinity;
+                    }
+                    cheatInput = '';
+                    updateDisplay();
+                    playCheatSound();
+                }
+            }
+        }, { passive: false });
+
+
+        // --- スピン処理 ---
+        async function spin() {
+            // ゲームオーバー時のリトライ処理
+            if (isGameOver) {
+                credits = 100000;
+                bet = 1000;
+                isGameOver = false;
+                
+                // ボタンのデザインをSPINに戻す
+                btnSpin.textContent = "SPIN";
+                btnSpin.classList.replace('from-gray-500', 'from-red-500');
+                btnSpin.classList.replace('hover:from-gray-400', 'hover:from-red-400');
+                btnSpin.classList.replace('to-gray-700', 'to-red-700');
+                btnSpin.classList.replace('hover:to-gray-600', 'hover:to-red-600');
+                btnSpin.classList.replace('border-gray-300', 'border-red-300');
+                
+                updateDisplay();
+                elMessage.textContent = "ベットしてスピン！";
+                elMessage.className = "text-xl md:text-2xl font-bold text-yellow-400";
+                return;
+            }
+
+            if (isSpinning || credits < bet) return;
+
+            // ゾーン突入判定 (通常時のみ、10%)
+            if (!inZone) {
+                if (Math.random() < 0.1) {
+                    inZone = true;
+                    // ゾーン突入音
+                    playTone(1046, 'square', 0.1, 0.2);
+                    setTimeout(() => playTone(1318, 'square', 0.1, 0.2), 100);
+                    setTimeout(() => playTone(1567, 'square', 0.2, 0.2), 200);
+                }
+            }
+
+            // スピン開始音を鳴らす
+            playSpinStartSound();
+
+            // 1. スピン開始準備
+            isSpinning = true;
+            credits -= bet;
+            
+            // 状態リセット
+            reelSpinning = [true, true, true];
+            updateDisplay();
+            
+            // ゾーン状態に応じたUIリセット
+            const machineEl = document.querySelector('.machine-body');
+            if (inZone) {
+                machineEl.classList.add('zone-active');
+                elMessage.textContent = "🌈 ZONE ACTIVE!! 🌈";
+                elMessage.className = "text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-yellow-400 to-blue-400 animate-pulse drop-shadow-[0_0_5px_rgba(255,255,255,0.5)]";
+            } else {
+                machineEl.classList.remove('zone-active');
+                elMessage.textContent = "Good Luck!";
+                elMessage.className = "text-xl md:text-2xl font-bold text-gray-300 animate-pulse";
+            }
+            
+            // 当たりアニメーションのリセット
+            reels.forEach(reel => reel.classList.remove('win-pulse', 'text-yellow-400'));
+            document.body.classList.remove('jackpot-effect');
+
+            // 確率に基づいた役の抽選
+            isJackpot = false;
+            let winSymbol = null;
+
+            // チート発動時は強制的に777 (解除されるまでずっと続くように変更)
+            if (isCheatActive) {
+                winSymbol = '7️⃣';
+                // 消費リセット処理を削除
+            } else {
+                // ゾーン中はすべての役の確率が10%(0.1)上昇。
+                // 役が6つあるため合計確率が1.1となり、ハズレが0%になる（必ずどれかに当たる）
+                const totalProb = inZone ? 1.1 : 1.0;
+                const r = Math.random() * totalProb;
+                let cumulative = 0;
+                for (const item of payTableData) {
+                    const currentProb = inZone ? item.prob + 0.1 : item.prob;
+                    cumulative += currentProb;
+                    if (r < cumulative) {
+                        winSymbol = item.symbol;
+                        break;
+                    }
+                }
+            }
+
+            if (winSymbol) {
+                // 当たりの場合、揃える
+                preDeterminedResults = [winSymbol, winSymbol, winSymbol];
+                if (winSymbol === '7️⃣') isJackpot = true;
+            } else {
+                // ハズレの場合（約50%）、絶対に揃わないようにする
+                do {
+                    preDeterminedResults = [getRandomSymbol(), getRandomSymbol(), getRandomSymbol()];
+                } while (preDeterminedResults[0] === preDeterminedResults[1] && preDeterminedResults[1] === preDeterminedResults[2]);
+            }
+
+            // 2. 回転アニメーション開始と音の再生
+            startSpinSound();
+            reels.forEach((reel, index) => {
+                reel.classList.add('spin-blur');
+                // 高速で絵柄を切り替える
+                intervals[index] = setInterval(() => {
+                    reel.textContent = getRandomSymbol();
+                }, 40); // 40ms間隔
+            });
+
+            // オートモード時の自動ストップ処理
+            if (isAutoMode) {
+                clearAutoTimers();
+                // テンポアップのため停止間隔を短縮
+                autoStopTimers.push(setTimeout(() => stopReel(0), 500));
+                autoStopTimers.push(setTimeout(() => stopReel(1), 750));
+                autoStopTimers.push(setTimeout(() => stopReel(2), 1000));
+            }
+        }
+
+        // --- リール停止処理 ---
+        function stopReel(index) {
+            if (!reelSpinning[index]) return;
+
+            playStopSound(); // ストップ音を鳴らす
+
+            // 回転を止める
+            clearInterval(intervals[index]);
+            reels[index].classList.remove('spin-blur');
+            
+            // 最終絵柄の決定と表示
+            const resultSymbol = preDeterminedResults[index];
+            reels[index].textContent = resultSymbol;
+            
+            reelSpinning[index] = false;
+            updateDisplay();
+
+            // 停止時のバウンド演出 (横回転なのでX軸方向にバウンド)
+            reels[index].parentElement.style.transform = 'translateX(10px)';
+            setTimeout(() => {
+                reels[index].parentElement.style.transform = 'translateX(0)';
+                reels[index].parentElement.style.transition = 'transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+            }, 50);
+
+            // 全てのリールが停止したかチェック
+            if (!reelSpinning.includes(true)) {
+                stopSpinSound(); // スピン音を止める
+                setTimeout(() => {
+                    checkWin(preDeterminedResults);
+                    isSpinning = false;
+                    updateDisplay();
+                }, 300); // 最後のバウンドが終わるのを少し待つ
+            }
+        }
+
+        // --- 勝敗判定 ---
+        function checkWin(results) {
+            // 3つ揃ったか判定
+            if (results[0] === results[1] && results[1] === results[2]) {
+                const symbol = results[0];
+                const multiplier = multipliers[symbol] || 0;
+                
+                // 倍率計算 (小数点以下切り捨て)
+                const winAmount = Math.floor(bet * multiplier);
+                
+                credits += winAmount;
+                
+                // 当たり演出と役ごとの音
+                if (symbol === '7️⃣') {
+                    elMessage.textContent = `JACKPOT! +${winAmount.toLocaleString()}`;
+                    triggerJackpotEffect(); // 特別演出を呼び出す
+                } else {
+                    elMessage.textContent = `WIN! +${winAmount.toLocaleString()}`;
+                }
+                
+                // 役に応じた音を鳴らす
+                playWinSoundForSymbol(symbol);
+
+                elMessage.className = "text-xl md:text-2xl font-black text-green-400 drop-shadow-[0_0_10px_rgba(74,222,128,0.8)]";
+                
+                reels.forEach(reel => {
+                    reel.classList.add('win-pulse');
+                });
+                
+                // クレジット増加アニメーション用
+                const originalCredits = credits - winAmount;
+                animateCredits(originalCredits, credits, 1000);
+
+            } else {
+                // ハズレ
+                elMessage.textContent = "もう一度挑戦！";
+                elMessage.className = "text-xl md:text-2xl font-bold text-gray-400";
+            }
+
+            // ゾーン終了判定 (20%)
+            if (inZone) {
+                if (Math.random() < 0.2) {
+                    inZone = false;
+                    setTimeout(() => {
+                        if (!isSpinning && !isGameOver) {
+                            document.querySelector('.machine-body').classList.remove('zone-active');
+                            elMessage.textContent = "ゾーン終了...";
+                            elMessage.className = "text-lg md:text-xl font-bold text-gray-400 transition-opacity";
+                        }
+                    }, 2000); // 結果表示から少し遅れて演出
+                }
+            }
+
+            // ゲームオーバー判定 (最小ベット額1000未満の場合)
+            if (credits < 1000) {
+                // オートモード強制終了
+                if (isAutoMode) toggleAutoMode();
+
+                setTimeout(() => {
+                    isGameOver = true;
+                    elMessage.textContent = "GAME OVER";
+                    elMessage.className = "text-3xl md:text-4xl font-black text-red-600 drop-shadow-[0_0_15px_rgba(220,38,38,1)] animate-pulse";
+                    
+                    // スピンボタンをリトライボタンに変更
+                    btnSpin.textContent = "RETRY";
+                    btnSpin.classList.replace('from-red-500', 'from-gray-500');
+                    btnSpin.classList.replace('hover:from-red-400', 'hover:from-gray-400');
+                    btnSpin.classList.replace('to-red-700', 'to-gray-700');
+                    btnSpin.classList.replace('hover:to-gray-600', 'hover:to-gray-600');
+                    btnSpin.classList.replace('border-red-300', 'border-gray-300');
+                    btnSpin.disabled = false; // RETRYできるように有効化
+                    
+                    // BETボタン等を無効化
+                    btnBetUp.disabled = true;
+                    btnBetDown.disabled = true;
+                }, 800);
+            } else {
+                // オートモード中の自動再スピン処理
+                if (isAutoMode) {
+                    // 当たりの場合は演出を見せるために少し待機 (全体的なテンポを高速化)
+                    const isWin = (results[0] === results[1] && results[1] === results[2]);
+                    const delay = isWin ? 1500 : 500;
+                    autoSpinTimer = setTimeout(() => {
+                        if (isAutoMode && !isSpinning && credits >= bet) {
+                            spin();
+                        }
+                    }, delay);
+                }
+            }
+        }
+
+        // --- 数字のカウントアップ演出 ---
+        function animateCredits(start, end, duration) {
+            // 無限大の場合はアニメーションをスキップ
+            if (end === Infinity || start === Infinity) {
+                elCredits.textContent = '∞';
+                return;
+            }
+
+            let current = start;
+            const range = end - start;
+            // 演出時間が長すぎないように調整
+            const steps = Math.min(range, 50); 
+            const valPerStep = range / steps;
+            let currentStep = 0;
+
+            const timer = setInterval(() => {
+                currentStep++;
+                current = Math.floor(start + (valPerStep * currentStep));
+                elCredits.textContent = formatNumber(current);
+                
+                if (currentStep >= steps) {
+                    elCredits.textContent = formatNumber(end);
+                    clearInterval(timer);
+                }
+            }, duration / steps);
+        }
+
+        // --- ジャックポット特別演出 ---
+        function triggerJackpotEffect() {
+            // 背景フラッシュ
+            document.body.classList.add('jackpot-effect');
+            
+            // 紙吹雪生成
+            const colors = ['#fce7f3', '#fef08a', '#bbf7d0', '#bfdbfe', '#e9d5ff', '#ff0000', '#00ff00', '#0000ff'];
+            for(let i = 0; i < 150; i++) {
+                setTimeout(() => {
+                    const conf = document.createElement('div');
+                    conf.className = 'confetti';
+                    // 画面のランダムな横位置
+                    conf.style.left = Math.random() * 100 + 'vw';
+                    conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    // 大きさをランダムに
+                    const size = Math.random() * 15 + 10;
+                    conf.style.width = size + 'px';
+                    conf.style.height = size + 'px';
+                    // 落下速度もランダムに
+                    conf.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+                    
+                    document.body.appendChild(conf);
+                    
+                    // アニメーション完了後に要素を削除
+                    setTimeout(() => conf.remove(), 4000);
+                }, Math.random() * 2000); // 0〜2秒の間にランダムで発生
+            }
+            
+            // 7秒後に背景フラッシュを止める
+            setTimeout(() => {
+                document.body.classList.remove('jackpot-effect');
+            }, 7000);
+        }
+
+        // 起動
+        init();
+
+    </script>
+</body>
+</html>
